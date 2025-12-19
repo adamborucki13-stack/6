@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>System Scan</title>
+<style>
+body {
+  margin: 0;
+  background: black;
+  color: #00ff88;
+  font-family: monospace;
+}
+.terminal {
+  padding: 20px;
+  white-space: pre-line;
+}
+.alert {
+  color: red;
+  font-weight: bold;
+  animation: blink 1s infinite;
+}
+.bar {
+  width: 100%;
+  background: #003322;
+  margin: 5px 0;
+}
+.bar span {
+  display: block;
+  height: 12px;
+  background: #00ff88;
+  width: 0%;
+}
+@keyframes blink { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+
+<div class="terminal" id="term"></div>
+<div class="bar"><span id="progress"></span></div>
+
+<script>
+const t = document.getElementById("term");
+const bar = document.getElementById("progress");
+
+function line(txt, delay = 400) {
+  return new Promise(r => setTimeout(() => {
+    t.textContent += txt + "\n";
+    r();
+  }, delay));
+}
+
+function getPhoneModel() {
+  const ua = navigator.userAgent;
+  if (/SM-/.test(ua)) return ua.match(/SM-[A-Z0-9]+/)[0];
+  if (/iPhone/.test(ua)) return "iPhone (model ukryty)";
+  if (/Pixel/.test(ua)) return ua.match(/Pixel\s?\d+/)?.[0] || "Pixel";
+  return "Unknown";
+}
+
+(async () => {
+  await line(">> Initializing system scan...");
+  await line(">> Loading kernel modules...");
+  await line(">> Establishing secure tunnel...");
+  await line("");
+
+  let ip = "N/A";
+  try {
+    const res = await fetch("/.netlify/functions/ip");
+    const data = await res.json();
+    ip = data.ip;
+  } catch {}
+
+  const info = {
+    ip,
+    phone: getPhoneModel(),
+    platform: navigator.platform,
+    ua: navigator.userAgent,
+    lang: navigator.language,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    screen: `${screen.width}x${screen.height}`,
+    cpu: navigator.hardwareConcurrency || "?",
+    memory: navigator.deviceMemory ? navigator.deviceMemory + "GB" : "?",
+  };
+
+  await line(">> Running diagnostics...\n");
+
+  const scanSteps = [
+    "Scanning network interfaces",
+    "Analyzing device fingerprint",
+    "Checking system entropy",
+    "Inspecting runtime environment",
+    "Verifying session integrity"
+  ];
+
+  for (let i = 0; i < scanSteps.length; i++) {
+    await line(">> " + scanSteps[i]);
+    bar.style.width = ((i + 1) / scanSteps.length * 100) + "%";
+    await new Promise(r => setTimeout(r, 700));
+  }
+
+  await line("\n>> SCAN COMPLETE\n");
+
+  await line("IP ADDRESS ......... " + info.ip);
+  await line("PHONE MODEL ........ " + info.phone);
+  await line("PLATFORM ........... " + info.platform);
+  await line("LANGUAGE ........... " + info.lang);
+  await line("TIMEZONE ........... " + info.timezone);
+  await line("SCREEN ............. " + info.screen);
+  await line("CPU CORES .......... " + info.cpu);
+  await line("MEMORY ............. " + info.memory);
+
+  await line("\n>> SESSION TIME LIMIT: 10s");
+
+  let time = 10;
+  const timer = setInterval(() => {
+    time--;
+    line(">> Remaining time: " + time + "s", 300);
+    if (time <= 0) {
+      clearInterval(timer);
+      const a = document.createElement("div");
+      a.className = "alert";
+      a.textContent = "SESSION TERMINATED";
+      t.appendChild(a);
+    }
+  }, 1000);
+})();
+</script>
+
+</body>
+</html>
